@@ -1086,6 +1086,9 @@ fn effect_access(
             }
             value_reads(operands, &mut access.reads, remaining_nodes)?;
             access.reads.insert(register("fpcr"));
+            if op.reads_nzcv() {
+                access.reads.insert(Variable::Nzcv);
+            }
             if let Some(source) = merge_from {
                 access.reads.insert(register(&source.root));
             }
@@ -1172,18 +1175,31 @@ fn effect_access(
                 },
                 _ => None,
             };
+            let simd_integer = *fractional_bits == 0 && floating_bits == integer_bits;
             let valid = if let Some(round) = op.to_integer_rounding() {
                 round != Aarch64RoundingMode::Fpcr
                     && (*fractional_bits == 0 || round == Aarch64RoundingMode::TowardZero)
                     && source_register
                         .is_some_and(|slice| aarch64_fp_register(slice, *floating_bits))
-                    && destination
+                    && (destination
                         .as_ref()
                         .is_none_or(|slice| aarch64_fixed_register(slice, *integer_bits))
-                    && merge_from.is_none()
+                        && merge_from.is_none()
+                        // FCVTZS and FCVTZU (vector, integer) of semantic
+                        // profile bit 74: the integer is the low bits of Vd.
+                        || simd_integer
+                            && destination
+                                .as_ref()
+                                .is_some_and(|slice| aarch64_fp_register(slice, 128))
+                            && destination == merge_from)
             } else {
                 (source_register.is_some_and(|slice| aarch64_fixed_register(slice, *integer_bits))
-                    || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits))
+                    || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits)
+                    // SCVTF and UCVTF (vector, integer) of bit 74: the
+                    // integer is the low bits of Vn.
+                    || simd_integer
+                        && source_register
+                            .is_some_and(|slice| aarch64_fp_register(slice, *integer_bits)))
                     && destination
                         .as_ref()
                         .is_some_and(|slice| aarch64_fp_register(slice, 128))

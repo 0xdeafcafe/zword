@@ -1067,14 +1067,20 @@ impl Function {
     }
 
     pub fn var_name(&self, var: VarId) -> String {
+        self.var_name_ref(var).into_owned()
+    }
+
+    /// [`Self::var_name`], borrowed where the name is stored or constant.
+    pub fn var_name_ref(&self, var: VarId) -> std::borrow::Cow<'_, str> {
+        use std::borrow::Cow;
         match self.vars.get(usize::from(var)).map(|var| &var.variable) {
-            Some(Variable::Register { root }) => root.clone(),
-            Some(Variable::SegmentBase { segment }) => format!("{segment}_base"),
-            Some(Variable::Flags) => "flags".to_owned(),
-            Some(Variable::Nzcv) => "nzcv".to_owned(),
-            Some(Variable::Memory) => "memory".to_owned(),
-            Some(Variable::DirectionFlag) => "df".to_owned(),
-            None => format!("var{var}"),
+            Some(Variable::Register { root }) => Cow::Borrowed(root),
+            Some(Variable::SegmentBase { segment }) => Cow::Owned(format!("{segment}_base")),
+            Some(Variable::Flags) => Cow::Borrowed("flags"),
+            Some(Variable::Nzcv) => Cow::Borrowed("nzcv"),
+            Some(Variable::Memory) => Cow::Borrowed("memory"),
+            Some(Variable::DirectionFlag) => Cow::Borrowed("df"),
+            None => Cow::Owned(format!("var{var}")),
         }
     }
 

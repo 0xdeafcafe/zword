@@ -38,27 +38,29 @@ The engine ships with `zword` for the terminal and scripts, and `zword-mcp`, an 
 
 **🔍 Answers you can trust.** Every answer says what was read directly from the file and what was inferred. Each function carries an explicit `complete` or `partial` status, and pseudocode cites the original instructions. On every gate run, more than 300 decompiled functions are recompiled and executed against the original binaries.
 
-**📖 Pseudocode people actually read.** Measured function by function against Ghidra 12.2, Zword's output wins **53 to 33**, with 18 ties. It has 35% fewer `goto`s, 78% fewer unknown values and no `DAT_` placeholder names. It names imports, strings and globals, prints recovered struct definitions, and infers `void` returns.
+**📖 Pseudocode people actually read.** Measured function by function against Ghidra 12.2, Zword's output wins **64 to 18**, with 22 ties. It has 35% fewer `goto`s, 83% fewer unknown values and no `DAT_` placeholder names. It names imports, strings and globals, prints recovered struct definitions, and infers `void` returns.
 
 **📦 Goes where the code lives.** Zword works inside IPSWs, kernelcaches, dyld shared caches, APKs, IPAs, disk images and console packages. It keeps each piece's original coordinates, so every answer points back to the exact bytes.
 
-**🦀 One Rust binary.** No JVM, no Python and no project setup. Run it on Linux, macOS or Windows, on a laptop, in CI or in a container.
+**🦀 Self-contained Rust.** No JVM, no Python and no project setup. Run it on Linux, macOS or Windows, on a laptop, in CI or in a container.
 
 ## Benchmarks
 
-### Accuracy: #1 on DecBench
+### Accuracy: highest DecBench Union score among traditional decompilers
 
 <p align="center">
-  <img src="docs/assets/zword-decbench.png" alt="DecBench Union scores with Zword 0.2.2 scored from C alone. Sample set — Zword 40.8%, Kuna 35.2%, angr 32.0%, IDA Pro 30.8%, Binary Ninja 28.0%, Ghidra 26.4%. Unoptimized — Zword 60.9%, Kuna 51.4%, IDA Pro 49.1%, angr 47.5%, Binary Ninja 37.9%, Ghidra 37.5%. Optimized — Zword 41.8%, Kuna 37.3%, IDA Pro 37.0%, angr 36.9%, Ghidra 31.5%, Binary Ninja 30.7%." width="900">
+  <img src="docs/assets/zword-decbench.png" alt="DecBench Union scores with Zword 0.2.2 scored from C alone. Sample set — Zword 37.2%, Kuna 35.2%, angr 32.0%, IDA Pro 30.8%, Binary Ninja 28.0%, Ghidra 26.4%. Unoptimized — Zword 58.2%, Kuna 51.4%, IDA Pro 49.1%, angr 47.5%, Binary Ninja 37.9%, Ghidra 37.5%. Optimized — Zword 40.0%, Kuna 37.3%, IDA Pro 37.0%, angr 36.9%, Ghidra 31.5%, Binary Ninja 30.7%." width="900">
 </p>
 
 [DecBench](https://decbench.com) compares decompiled functions with their known source. It checks control flow, variable types against debug information, and whether the C recompiles to the same bytes. A function counts toward the **Union** score if it matches perfectly on at least one of those checks.
 
-Zword 0.2.2 has the highest Union score on all three sets among decompilers that don't use an LLM. That puts it ahead of IDA Pro, Binary Ninja, Ghidra, angr and Kuna. On unoptimized code, Zword scored **60.9%** against IDA Pro's 49.1% and Ghidra's 37.5%.
+Zword 0.2.2 has the highest Union score on all three sets among traditional decompilers. That puts it ahead of IDA Pro, Binary Ninja, Ghidra, angr and Kuna. On unoptimized code, Zword scored **58.2%** against IDA Pro's 49.1% and Ghidra's 37.5%. Other entries, AI agents among them, score higher where DecBench ran them: up to 62.4% on the sample set and 72.1% on optimized code.
 
-We compared Zword 0.2.1 and 0.2.2 using only their stored C output. Union scores rose from 39.6% to **40.8%** on the 250-function sample, from 58.0% to **60.9%** on 34,260 eligible unoptimized functions and from 39.6% to **41.8%** on 35,173 eligible optimized functions.
+We compared Zword 0.2.1 and 0.2.2 using only their stored C output. Union scores rose from 36.0% to **37.2%** on the 250-function sample, from 55.5% to **58.2%** on 34,260 eligible unoptimized functions and from 38.0% to **40.0%** on 35,173 eligible optimized functions.
 
-We ran DecBench's scorer locally on 13 December 2026 using published results for the other tools. See the [full tables and method](benchmarks/results/decbench-0.2.2/README.md).
+This is a local run, not an official leaderboard entry. It uses DecBench's scorer at the revision that gives the other tools' published results. Among the six tools, Zword leads on Union and GED in all three sets; on Type, Kuna, angr and Binary Ninja still lead. See the [full tables and method](benchmarks/results/decbench-0.2.2/README.md).
+
+*Corrected 14 December 2026: Zword's scores here were up to 3.6 points too high (40.8%, 60.9% and 41.8% for 0.2.2). The other tools' published scores were made with DecBench's September and October 2026 scoring rules; Zword had been scored with newer ones, which count `while (true)` as `for (;;)` and leave inlined callees' variables out of the type check. All tools are now compared under the same rules; no ranking among the six changed.*
 
 ### Speed: decompiling every function
 
@@ -78,7 +80,7 @@ The other open-source decompilers are slower still. Decompiling every function t
 
 - **Triage a whole target before your coffee cools.** shell32.dll has 34,000 functions. Zword decompiles all of them in 21 seconds; Ghidra takes 11 minutes. Your first look at a new firmware image, app or malware family starts with every function already readable.
 - **Answers while you're still thinking.** Zword answers its first question on a fresh binary in about a tenth of a second, with no project to create and no auto-analysis to wait for. An agent can ask hundreds of questions in the time a GUI tool spends loading.
-- **Run it anywhere, many at once.** At about 60 MB a binary, a laptop runs dozens of analyses side by side, and a standard CI runner can check every build. Ghidra needs between half a gigabyte and 3 GB for each one.
+- **Run it anywhere, many at once.** At about 60 MB a binary, a laptop runs dozens of analyses side by side, and a standard CI runner can check every build. Ghidra needs gigabytes for each one: it peaked at 5.0 GiB in our eight-binary run.
 - **Diff every release, not just the big ones.** Re-decompiling a new version takes seconds, so patch diffing and regression hunting can cover every build.
 - **Lower bills at scale.** 41 times less CPU time means 41 times fewer machine-hours when you sweep thousands of samples in the cloud.
 
@@ -86,14 +88,14 @@ The other open-source decompilers are slower still. Decompiling every function t
 
 | | Zword | Ghidra 12.2 |
 | --- | ---: | ---: |
-| **Functions won** | **53** | 33 |
-| Ties | 18 | 18 |
+| **Functions won** | **64** | 18 |
+| Ties | 22 | 22 |
 | `goto` statements | **92** | 142 |
 | Labels | **36** | 100 |
-| Unknown values | **22** | 102 |
+| Unknown values | **17** | 102 |
 | `DAT_` placeholder names | **0** | 248 |
-| Total nesting depth | **159** | 244 |
-| Median function length (lines) | **17** | 21.5 |
+| Total nesting depth | **169** | 244 |
+| Median function length (lines) | **15** | 21.5 |
 
 **Whole-binary decompilation.** Every function, one command, timed end to end:
 

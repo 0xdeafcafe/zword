@@ -957,7 +957,11 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                 }
             }
         }
-        ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO | ArtifactKind::PsxExe
+        ArtifactKind::Elf
+        | ArtifactKind::Pe
+        | ArtifactKind::Ne
+        | ArtifactKind::MachO
+        | ArtifactKind::PsxExe
             if fat.is_none() && image_status.is_none() =>
         {
             match Image::open(path) {
@@ -1165,7 +1169,11 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
             match crate::pe_header::legacy::probe(&mut file)? {
                 Some((format, lfanew)) => {
                     let legacy = crate::pe_header::legacy::read(&mut file, format, lfanew)?;
-                    image_status = Some(ImageUnavailable::unsupported(legacy.reason.to_owned()));
+                    // NE code is decoded now; LE and LX are still unsupported.
+                    if format != crate::pe_header::legacy::LegacyFormat::Ne {
+                        image_status =
+                            Some(ImageUnavailable::unsupported(legacy.reason.to_owned()));
+                    }
                     Some(legacy)
                 }
                 None => None,
@@ -2690,6 +2698,7 @@ fn open_abandoned_candidate(path: &Path) -> io::Result<Option<File>> {
 #[cfg(unix)]
 #[allow(unsafe_code)]
 fn generated_euid() -> u32 {
+    // SAFETY: geteuid takes no arguments and always succeeds.
     unsafe { libc::geteuid() }
 }
 
@@ -2801,6 +2810,8 @@ fn windows_file_id(file: &File) -> Result<(u64, [u8; 16])> {
     };
 
     let mut info = FILE_ID_INFO::default();
+    // SAFETY: the file is open, and `info` is the structure that FileIdInfo
+    // fills, of the size passed.
     let success = unsafe {
         GetFileInformationByHandleEx(
             file.as_raw_handle(),
@@ -2996,9 +3007,12 @@ mod tests {
             .arg("artifact::tests::generated_files_are_private_under_umask_022")
             .env("ZWORD_ARTIFACT_MODE_TEST_DIR", &directory);
         let set_umask = || {
+            // SAFETY: umask takes a plain mode and always succeeds.
             unsafe { libc::umask(0o022) };
             Ok(())
         };
+        // SAFETY: between fork and exec the closure only calls umask, which is
+        // async-signal-safe, and it allocates nothing.
         unsafe { child.pre_exec(set_umask) };
         let output = child.output()?;
         assert!(

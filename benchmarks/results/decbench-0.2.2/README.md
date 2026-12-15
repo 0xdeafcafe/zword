@@ -84,7 +84,7 @@ The September rules also read less from plain C: a line that declares several va
 ## Method and provenance
 
 - The C was produced on 13 December 2026 with Zword 0.2.2 from `3ca0b8743300` on Ubuntu 24.04 under WSL. The profile-guided `dist` build and executable hashes are in the [whole-binary results](../whole-binary-0.2.2/README.md). Subsequent changes cover documentation and results only.
-- The [DecBench scripts and setup](../../replay/decbench/README.md) cover the three configurations `sample-set`, `unoptimized` and `optimized`. The scorer combines Zword's evaluations with DecBench's published per-function results for the other tools. It excludes Zword-only GED and Byte values where no published tool has a measurement. The rows for the five peers match the earlier comparison.
+- The [DecBench scripts and setup](../../replay/decbench/README.md) cover the three configurations `sample-set`, `unoptimized` and `optimized`. The scorer combines Zword's evaluations with DecBench's published per-function results for the other tools. The scripts stop if the two were made with different rules. It excludes Zword-only GED and Byte values where no published tool has a measurement. The rows for the five peers match the earlier comparison.
 - The headline comparison uses only the stored `.c` files from each release. The chart and [scores.txt](scores.txt) use the C-only evaluation.
 - The dataset contains malware. Keep it isolated and never execute a sample. This directory contains aggregate results and chart files only. The score files for this run cover each configuration as a whole.
 

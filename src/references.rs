@@ -420,6 +420,7 @@ impl DataDetector {
         let found = match isa {
             InstructionSet::X86 => self.x86.find(record),
             InstructionSet::X86_32
+            | InstructionSet::X86_16
             | InstructionSet::Arm32(_)
             | InstructionSet::MipsI
             | InstructionSet::R5900
@@ -428,7 +429,7 @@ impl DataDetector {
             | InstructionSet::Sparc(_)
             | InstructionSet::Avr
             | InstructionSet::Xtensa => None,
-            InstructionSet::Mips(_) => None,
+            InstructionSet::Mips(_) | InstructionSet::M68k(_) => None,
             InstructionSet::Aarch64 => arm_data::find(block, index),
             InstructionSet::Riscv(xlen) => riscv_data::find(block, index, xlen),
         }?;

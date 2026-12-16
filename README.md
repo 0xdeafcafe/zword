@@ -78,7 +78,7 @@ The other open-source decompilers are slower still. Decompiling every function t
 
 ### What this changes in a real engagement
 
-- **Triage a whole target before your coffee cools.** shell32.dll has 34,000 functions. Zword decompiles all of them in 21 seconds; Ghidra takes 11 minutes. Your first look at a new firmware image, app or malware family starts with every function already readable.
+- **Triage a whole target before your coffee cools.** shell32.dll has 34,000 functions. Zword decompiles all of them in 19 seconds; Ghidra takes 11 minutes. Your first look at a new firmware image, app or malware family starts with every function already readable.
 - **Answers while you're still thinking.** Zword answers its first question on a fresh binary in about a tenth of a second, with no project to create and no auto-analysis to wait for. An agent can ask hundreds of questions in the time a GUI tool spends loading.
 - **Run it anywhere, many at once.** At about 60 MB a binary, a laptop runs dozens of analyses side by side, and a standard CI runner can check every build. Ghidra needs gigabytes for each one: it peaked at 5.0 GiB in our eight-binary run.
 - **Diff every release, not just the big ones.** Re-decompiling a new version takes seconds, so patch diffing and regression hunting can cover every build.

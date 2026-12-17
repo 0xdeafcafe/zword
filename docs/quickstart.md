@@ -149,6 +149,12 @@ On an original Xbox disc, select an XBE member such as `/default.xbe`. Start fro
 
 If you run the server with a reduced tool list, add `materialize_member`, `read_artifact_bytes`, `read_child_origin`, and the analysis or paging tools you use. [Client setup and tool groups](quickstart-agents.md)
 
+### Xbox 360 XEX2
+
+Run `zword inspect default.xex` or call `inspect_artifact`. The `xex` record reports the module flags, payload offset, image size, base, optional entry, encryption and compression. Encrypted, compressed and patch payloads report `image_status.status` as `unsupported`. No keys are needed to inspect the header.
+
+For a plain, uncompressed image, use `image.entry` for analysis. The image maps PE32 sections by RVA and decodes big-endian PowerPC instructions with 64-bit registers and 32-bit addresses. The Xbox 360 calling convention and Xenon-specific extensions are outside this model. Calls remain opaque in the IR.
+
 ## Read the pins offline
 
 Stop the MCP server and open a shell in the extracted directory. The CLI can read the same saved pages from `zword-store` without an MCP client or access to the original sample path. Substitute the saved values on each line. On Windows, use `.\zword.exe` in place of `./zword`.

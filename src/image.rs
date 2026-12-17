@@ -1044,7 +1044,11 @@ impl Image {
         };
         let mut open_warnings = Vec::new();
         let mut xbe_kernel_imports = Vec::new();
-        let coff_object = if &magic == b"\x7fELF" || psx_exe || &magic == xbe::MAGIC {
+        let coff_object = if &magic == b"\x7fELF"
+            || psx_exe
+            || &magic == xbe::MAGIC
+            || &magic == crate::xex::MAGIC
+        {
             None
         } else {
             coff_object_kind(&mut source)?
@@ -1096,6 +1100,12 @@ impl Image {
                 architecture_variant: None,
                 armv7_macho_entry: None,
             };
+            (info, ElfMetadata::default(), BTreeSet::new())
+        } else if &magic == crate::xex::MAGIC {
+            let length = source.len()?;
+            let header = crate::xex::parse(&mut source, length)?;
+            let info = header.image(&mut source, length)?;
+            open_warnings.push("XEX2 uses the big-endian PowerPC decoder. Xenon-specific instructions and the Xbox 360 calling convention are not modelled".to_owned());
             (info, ElfMetadata::default(), BTreeSet::new())
         } else if &magic == xbe::MAGIC {
             let length = source.len()?;
@@ -9442,6 +9452,10 @@ pub fn unsupported_psx(error: &anyhow::Error) -> bool {
 /// Whether a parsed executable uses a load layout outside its backend.
 pub fn unsupported_native_layout(error: &anyhow::Error) -> bool {
     unsupported_psx(error)
+        || matches!(
+            error.downcast_ref::<crate::xex::ParseError>(),
+            Some(crate::xex::ParseError::Unsupported(_))
+        )
         || matches!(
             error.downcast_ref::<xbe::ParseError>(),
             Some(xbe::ParseError::Unsupported(_))

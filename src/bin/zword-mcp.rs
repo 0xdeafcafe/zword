@@ -6081,6 +6081,11 @@ impl Zword {
                         Some(DiscStatus::Failed) | None => "failed",
                     }
                 }
+                artifact::ArtifactKind::Xex => match info.image_status.as_ref().map(|s| s.status) {
+                    Some("unsupported") => "unsupported",
+                    Some(_) => "failed",
+                    None => "complete",
+                },
                 artifact::ArtifactKind::Xbe => {
                     match (
                         info.xbe.as_ref(),
@@ -9433,6 +9438,7 @@ impl Zword {
                         | artifact::ArtifactKind::Pe
                         | artifact::ArtifactKind::PsxExe
                         | artifact::ArtifactKind::Xbe
+                        | artifact::ArtifactKind::Xex
                         | artifact::ArtifactKind::CoffObject
                         | artifact::ArtifactKind::MachO
                         | artifact::ArtifactKind::MachOSliceView

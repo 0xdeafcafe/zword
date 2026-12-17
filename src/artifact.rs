@@ -58,6 +58,7 @@ pub enum ArtifactKind {
     PsTim,
     PsVag,
     Xbe,
+    Xex,
     MachO,
     MachOFileset,
     MachOFilesetView,
@@ -204,6 +205,8 @@ pub struct ArtifactInfo {
     pub xdvdfs: Option<xdvdfs::DiscPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xbe: Option<XbePage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xex: Option<crate::xex::XexInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r5900_elf: Option<R5900ElfPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -671,6 +674,8 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::PsxExe
     } else if bytes.starts_with(xbe::MAGIC) {
         ArtifactKind::Xbe
+    } else if bytes.starts_with(crate::xex::MAGIC) {
+        ArtifactKind::Xex
     } else if bytes.starts_with(b"\0asm") {
         ArtifactKind::Wasm
     } else if bytes.starts_with(slb2::MAGIC) {
@@ -926,11 +931,35 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         None
     };
     let mut xbe = None;
+    let mut xex = None;
     let mut r5900_elf = None;
     let mut ps3_ppu_elf = None;
     let mut ps3_spu_elf = None;
     let mut pe_hybrid = None;
     let image = match kind {
+        ArtifactKind::Xex => {
+            let mut file = File::open(path)?;
+            let result = crate::xex::parse(&mut file, metadata.len()).and_then(|header| {
+                let result = header.image(&mut file, metadata.len());
+                xex = Some(header);
+                result
+            });
+            match result {
+                Ok(image) => Some(image),
+                Err(error) if is_io_failure(&error) => return Err(error),
+                Err(error) => {
+                    image_status = Some(ImageUnavailable {
+                        status: if crate::image::unsupported_native_layout(&error) {
+                            "unsupported"
+                        } else {
+                            "malformed"
+                        },
+                        reason: error.to_string(),
+                    });
+                    None
+                }
+            }
+        }
         ArtifactKind::Xbe => {
             let mut file = File::open(path)?;
             match xbe::parse(&mut file, metadata.len()) {
@@ -1223,6 +1252,7 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         iso9660,
         xdvdfs,
         xbe,
+        xex,
         r5900_elf,
         ps3_ppu_elf,
         ps3_spu_elf,

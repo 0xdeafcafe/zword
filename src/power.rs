@@ -28,9 +28,26 @@ pub(crate) enum Variant {
     Ppc64,
     /// 64-bit little-endian, ELFv2.
     Ppc64Le,
+    /// Xbox 360. Big-endian, 64-bit registers, 32-bit addresses.
+    Xenon,
 }
 
 impl Variant {
+    pub(crate) fn for_image(format: &str, architecture: &str) -> Option<Self> {
+        match (format, architecture) {
+            (crate::xex::FORMAT, PPC64_ARCHITECTURE) => Some(Self::Xenon),
+            ("elf", _) => Self::for_architecture(architecture),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn address_bits(self) -> u8 {
+        match self {
+            Self::Ppc32 | Self::Xenon => 32,
+            Self::Ppc64 | Self::Ppc64Le => 64,
+        }
+    }
+
     pub(crate) fn for_architecture(architecture: &str) -> Option<Self> {
         match architecture {
             PPC32_ARCHITECTURE => Some(Self::Ppc32),
@@ -68,7 +85,7 @@ impl Variant {
     pub(crate) const fn architecture(self) -> &'static str {
         match self {
             Self::Ppc32 => PPC32_ARCHITECTURE,
-            Self::Ppc64 => PPC64_ARCHITECTURE,
+            Self::Ppc64 | Self::Xenon => PPC64_ARCHITECTURE,
             Self::Ppc64Le => PPC64LE_ARCHITECTURE,
         }
     }
@@ -84,14 +101,14 @@ impl Variant {
     /// One past the highest address.
     pub(crate) const fn address_space_end(self) -> u64 {
         match self {
-            Self::Ppc32 => 1 << 32,
+            Self::Ppc32 | Self::Xenon => 1 << 32,
             _ => u64::MAX,
         }
     }
 
     pub(crate) fn wrap(self, address: u64) -> u64 {
         match self {
-            Self::Ppc32 => address & 0xffff_ffff,
+            Self::Ppc32 | Self::Xenon => address & 0xffff_ffff,
             _ => address,
         }
     }
@@ -119,9 +136,9 @@ pub(crate) fn decode(variant: Variant, address: u64, bytes: &[u8]) -> (Option<In
     // A prefixed instruction must not cross a 64-byte boundary.
     let next = bytes
         .get(4..8)
-        .filter(|_| address % 64 != 60)
+        .filter(|_| variant != Variant::Xenon && address % 64 != 60)
         .map(|next| variant.word(next.try_into().expect("four bytes")));
-    match decode::decode(word, next, address, variant.wide()) {
+    match decode::decode(word, next, address, variant.address_bits() == 64) {
         Some(instruction) => {
             let len = usize::from(instruction.len);
             (Some(instruction), len)
@@ -200,7 +217,12 @@ impl Compact {
             return None;
         }
         let next = (self.len == 8).then_some(self.words[1]);
-        decode::decode(self.words[0], next, self.address, self.variant.wide())
+        decode::decode(
+            self.words[0],
+            next,
+            self.address,
+            self.variant.address_bits() == 64,
+        )
     }
 
     pub(crate) fn text(&self) -> String {
@@ -226,7 +248,7 @@ pub(crate) fn is_global_entry_setup(words: [u32; 2]) -> bool {
 /// (`before` holds those 8 bytes in file order). Inferred from the code
 /// pattern the ELFv2 ABI prescribes.
 pub(crate) fn global_entry(variant: Variant, target: u64, before: &[u8]) -> Option<u64> {
-    if !variant.wide() || before.len() != 8 || target < 8 {
+    if variant.address_bits() != 64 || before.len() != 8 || target < 8 {
         return None;
     }
     let words = [
@@ -240,7 +262,7 @@ pub(crate) fn global_entry(variant: Variant, target: u64, before: &[u8]) -> Opti
 /// global entry point when the TOC setup precedes it (see
 /// [`global_entry`]); any other target is returned as is.
 pub(crate) fn call_target(image: &crate::image::Image, variant: Variant, target: u64) -> u64 {
-    if !variant.wide() || image.is_power_elfv1() || target < 8 {
+    if variant.address_bits() != 64 || image.is_power_elfv1() || target < 8 {
         return target;
     }
     image

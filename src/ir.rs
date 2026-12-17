@@ -1750,7 +1750,7 @@ impl CallConvention {
             }
             ("elf", crate::riscv::RV64_ARCHITECTURE) => Some(Self::RiscvLp64),
             ("elf", architecture) => crate::power::Variant::for_architecture(architecture)
-                .map(crate::power_ir::convention)
+                .and_then(crate::power_ir::convention)
                 .or_else(|| {
                     crate::sparc::Variant::for_architecture(architecture)
                         .map(crate::sparc_ir::convention)
@@ -4647,8 +4647,7 @@ fn lift_function_with_layers(
             let mut riscv = crate::riscv::Xlen::for_architecture(&graph.architecture)
                 .filter(|_| graph.format == "elf")
                 .map(|xlen| crate::riscv_ir::lift_block(block, xlen).into_iter());
-            let mut power = crate::power::Variant::for_architecture(&graph.architecture)
-                .filter(|_| graph.format == "elf")
+            let mut power = crate::power::Variant::for_image(&graph.format, &graph.architecture)
                 .map(|variant| {
                     crate::power_ir::lift_block(block, variant, graph.entry).into_iter()
                 });

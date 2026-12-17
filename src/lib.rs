@@ -253,6 +253,7 @@ pub mod windows_path_trust;
 pub mod x86_32_abi;
 pub mod xbe;
 pub mod xdvdfs;
+pub mod xex;
 pub mod xnu_plist;
 pub mod xnu_tables;
 // Code and data search (batch 10, search track).

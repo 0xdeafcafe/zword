@@ -114,7 +114,7 @@ const XBE_KERNEL_IMPORT_ANALYZER: &str = concat!(identity_version!(), "+reachabl
 const R5900_ANALYZER: &str = concat!(identity_version!(), "+reachable-disassembly-v29");
 /// Little-endian RISC-V ELF graphs (sweep profile v95).
 const RISCV_ANALYZER: &str = concat!(identity_version!(), "+reachable-disassembly-v33");
-/// PowerPC ELF graphs (sweep profile v104).
+/// PowerPC ELF and XEX2 graphs (sweep profile v104).
 const POWER_ANALYZER: &str = concat!(identity_version!(), "+reachable-disassembly-v38");
 /// MIPS32/MIPS64 ELF graphs (sweep profile v105).
 const MIPS_ANALYZER: &str = concat!(identity_version!(), "+reachable-disassembly-v39");
@@ -708,8 +708,7 @@ fn analyzer_version(
         return RISCV_ANALYZER;
     }
     if matches!(profile, AnalysisProfile::Current)
-        && format == "elf"
-        && crate::power::Variant::for_architecture(architecture).is_some()
+        && crate::power::Variant::for_image(format, architecture).is_some()
     {
         return POWER_ANALYZER;
     }

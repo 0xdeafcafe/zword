@@ -752,7 +752,7 @@ pub fn convention_for_image(format: &str, architecture: &str) -> Option<CallConv
         }
         ("elf", crate::riscv::RV64_ARCHITECTURE) => Some(CallConvention::RiscvLp64),
         ("elf", architecture) => crate::power::Variant::for_architecture(architecture)
-            .map(crate::power_ir::convention)
+            .and_then(crate::power_ir::convention)
             .or_else(|| {
                 crate::sparc::Variant::for_architecture(architecture)
                     .map(crate::sparc_ir::convention)

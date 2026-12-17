@@ -270,10 +270,8 @@ impl InstructionSet {
             }
             crate::power::PPC32_ARCHITECTURE
             | crate::power::PPC64_ARCHITECTURE
-            | crate::power::PPC64LE_ARCHITECTURE
-                if format == "elf" =>
-            {
-                crate::power::Variant::for_architecture(architecture).map(Self::Power)
+            | crate::power::PPC64LE_ARCHITECTURE => {
+                crate::power::Variant::for_image(format, architecture).map(Self::Power)
             }
             crate::sparc::SPARC32_ARCHITECTURE | crate::sparc::SPARC64_ARCHITECTURE
                 if format == "elf" =>
@@ -5670,7 +5668,10 @@ fn after_call(
                 }
                 // The TOC restore slot after a 64-bit call: nop, or
                 // ld r2,24(r1) (ELFv2) or ld r2,40(r1) (ELFv1).
-                if !matches!(word, 0x6000_0000 | 0xe841_0018 | 0xe841_0028) {
+                if word != 0x6000_0000
+                    && (variant == crate::power::Variant::Xenon
+                        || !matches!(word, 0xe841_0018 | 0xe841_0028))
+                {
                     return None;
                 }
                 offset += 4;

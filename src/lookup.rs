@@ -581,6 +581,7 @@ pub fn open_image(
         | ArtifactKind::Ne
         | ArtifactKind::PsxExe
         | ArtifactKind::Xbe
+        | ArtifactKind::Xex
         // A COFF object is analyzed through its laid-out image (coff_obj).
         | ArtifactKind::CoffObject
         | ArtifactKind::MachOSliceView

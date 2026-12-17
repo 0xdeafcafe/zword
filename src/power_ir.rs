@@ -154,11 +154,12 @@ pub(crate) fn names(variant: Variant) -> &'static Names {
 }
 
 /// The calling convention of an image's code.
-pub(crate) fn convention(variant: Variant) -> CallConvention {
+pub(crate) fn convention(variant: Variant) -> Option<CallConvention> {
     match variant {
-        Variant::Ppc32 => CallConvention::Ppc32Sysv,
-        Variant::Ppc64 => CallConvention::Ppc64ElfV1,
-        Variant::Ppc64Le => CallConvention::Ppc64ElfV2,
+        Variant::Ppc32 => Some(CallConvention::Ppc32Sysv),
+        Variant::Ppc64 => Some(CallConvention::Ppc64ElfV1),
+        Variant::Ppc64Le => Some(CallConvention::Ppc64ElfV2),
+        Variant::Xenon => None,
     }
 }
 
@@ -217,7 +218,7 @@ fn decode(record: &InstructionRecord, variant: Variant) -> Option<Insn> {
         return None;
     }
     let (word, next) = record_words(variant, &record.bytes.as_str())?;
-    let instruction = decode_words(word, next, record.address, variant.wide())?;
+    let instruction = decode_words(word, next, record.address, variant.address_bits() == 64)?;
     (u32::from(instruction.len) == record.size).then_some(instruction)
 }
 
@@ -429,7 +430,7 @@ impl Lifter {
             (None, Some(self.variant.wrap(displacement as u64)), 0)
         } else {
             (
-                Some(slice(self.gpr_root(base), 0, self.names.bits)),
+                Some(slice(self.gpr_root(base), 0, self.variant.address_bits())),
                 None,
                 displacement,
             )
@@ -442,14 +443,14 @@ impl Lifter {
             index_signed: false,
             scale: 1,
             displacement,
-            address_bits: self.names.bits,
+            address_bits: self.variant.address_bits(),
             absolute,
         })
     }
 
     /// Effective address `(RA|0) + RB` of an X-form access.
     fn indexed(&self, base: u8, index: u8) -> EffectiveAddress {
-        let index_slice = slice(self.gpr_root(index), 0, self.names.bits);
+        let index_slice = slice(self.gpr_root(index), 0, self.variant.address_bits());
         if base == 0 {
             return EffectiveAddress::from(EffectiveAddressParts {
                 segment: None,
@@ -459,19 +460,19 @@ impl Lifter {
                 index_signed: false,
                 scale: 1,
                 displacement: 0,
-                address_bits: self.names.bits,
+                address_bits: self.variant.address_bits(),
                 absolute: None,
             });
         }
         EffectiveAddress::from(EffectiveAddressParts {
             segment: None,
             linear_bits: None,
-            base: Some(slice(self.gpr_root(base), 0, self.names.bits)),
+            base: Some(slice(self.gpr_root(base), 0, self.variant.address_bits())),
             index: Some(index_slice),
             index_signed: false,
             scale: 1,
             displacement: 0,
-            address_bits: self.names.bits,
+            address_bits: self.variant.address_bits(),
             absolute: None,
         })
     }
@@ -635,7 +636,11 @@ impl Lifter {
             // ELFv2 global entry: `addis r2,r12,hi` as the function's first
             // instruction. The ABI has the caller put the global entry
             // address in r12, so the TOC pointer is a constant.
-            15 if pc == self.entry && self.bits == 64 && ra(word) == 12 && rt(word) == 2 => {
+            15 if pc == self.entry
+                && self.variant.address_bits() == 64
+                && ra(word) == 12
+                && rt(word) == 2 =>
+            {
                 let simm = i64::from(word as u16 as i16);
                 return exact(vec![
                     self.write(2, self.c(pc.wrapping_add_signed(simm << 16))),
@@ -828,7 +833,7 @@ impl Lifter {
         }
         partial(vec![Effect::AbiCall {
             target,
-            convention: convention(self.variant),
+            convention: convention(self.variant)?,
             link_address: Some(next),
             go_evidence: None,
         }])
@@ -856,7 +861,8 @@ impl Lifter {
                 .copied()
                 .find(|&successor| successor != next)?
         } else {
-            crate::power::decode::decode(word, None, pc, self.variant.wide())?.target?
+            crate::power::decode::decode(word, None, pc, self.variant.address_bits() == 64)?
+                .target?
         };
         if crate::power::decode::bo_always(bo) {
             return self.transfer(link, ControlTarget::Direct { address: target }, next);
@@ -959,7 +965,7 @@ impl Lifter {
                     target: ControlTarget::Indirect {
                         value: aligned(source),
                     },
-                    convention: convention(self.variant),
+                    convention: convention(self.variant)?,
                     link_address: Some(next),
                     go_evidence: None,
                 }])

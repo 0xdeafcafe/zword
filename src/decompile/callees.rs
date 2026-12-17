@@ -1555,11 +1555,12 @@ impl CalleeNames {
     /// global entry plus the two-instruction TOC setup) names the function.
     /// The alias is inferred from that code pattern at the named start.
     fn power_local_entries(&mut self, image: &Image) {
-        let Some(variant) = crate::power::Variant::for_architecture(&image.info.architecture)
+        let Some(variant) =
+            crate::power::Variant::for_image(&image.info.format, &image.info.architecture)
         else {
             return;
         };
-        if !variant.wide() || image.is_power_elfv1() {
+        if variant.address_bits() != 64 || image.is_power_elfv1() {
             return;
         }
         let starts: Vec<u64> = self.functions.keys().copied().collect();

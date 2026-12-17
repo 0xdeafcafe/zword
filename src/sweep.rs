@@ -793,7 +793,7 @@ const ARM32_ELF_CORE_SWEEP_PROFILE: &str = concat!(identity_version!(), "+image-
 /// v70 were sealed `unsupported`. A separate profile keeps those plans and
 /// their sweep ids as they were.
 const RISCV_SWEEP_PROFILE: &str = concat!(identity_version!(), "+image-sweep-v95");
-/// PowerPC ELF images (`ppc`, `ppc64`, `ppc64le`; not Cell OS), whose
+/// PowerPC ELF images (`ppc`, `ppc64`, `ppc64le`; not Cell OS) and XEX2, whose
 /// sweeps under v70 were sealed `unsupported`. A separate profile keeps
 /// those plans and their sweep ids as they were.
 const POWER_SWEEP_PROFILE: &str = concat!(identity_version!(), "+image-sweep-v104");
@@ -4781,6 +4781,9 @@ fn snapshot_sweep_profile(path: &Path) -> (&'static str, bool, SnapshotCpu) {
     let Ok(()) = file.read_exact(&mut header[..4]) else {
         return ordinary(SWEEP_PROFILE);
     };
+    if &header[..4] == crate::xex::MAGIC {
+        return ordinary(POWER_SWEEP_PROFILE);
+    }
     if &header[..4] == crate::xbe::MAGIC {
         return x86(XBE_SWEEP_PROFILE);
     }
@@ -5412,6 +5415,7 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         | ArtifactKind::Ne
         | ArtifactKind::PsxExe
         | ArtifactKind::Xbe
+        | ArtifactKind::Xex
         | ArtifactKind::MachO
         | ArtifactKind::MachOFilesetView
         | ArtifactKind::MachOSliceView
